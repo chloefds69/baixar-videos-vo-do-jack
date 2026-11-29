@@ -28,6 +28,7 @@
 
   const themeToggleBtn = document.getElementById('themeToggleBtn');
   const themeToggleText = document.getElementById('themeToggleText');
+  const refreshBtn = document.getElementById('refreshBtn');
 
   const familyHoldBtn = document.getElementById('familyHoldBtn');
   const familyHoldFill = document.getElementById('familyHoldFill');
@@ -129,6 +130,15 @@
   themeToggleBtn.addEventListener('click', () => {
     const current = document.documentElement.getAttribute('data-theme');
     applyTheme(current === 'night' ? 'day' : 'night');
+  });
+
+  refreshBtn?.addEventListener('click', async () => {
+    refreshBtn.disabled = true;
+    await Promise.all([loadOfflineVideos(), loadServerVideos()]);
+    renderVideos();
+    refreshStorageUI();
+    refreshBtn.disabled = false;
+    showToast(state.serverOnline ? 'Lista atualizada!' : 'Sem internet no momento.');
   });
 
   // --- Press-and-hold helper (child-safe protection) ---
@@ -249,19 +259,27 @@
 
   async function loadServerVideos() {
     try {
-      const [healthRes, videosRes] = await Promise.all([
-        fetch('/api/health', { cache: 'no-store' }),
-        fetch('/api/videos', { cache: 'no-store' })
-      ]);
+      const videosRes = await fetch('/api/videos', { cache: 'no-store' });
       if (!videosRes.ok) throw new Error('offline');
-      if (healthRes.ok) {
-        const health = await healthRes.json();
-        state.serverMode = health.mode === 'cloud' ? 'cloud' : 'local';
-      }
       state.serverVideos = await videosRes.json();
       state.serverOnline = true;
+      try { localStorage.setItem('cantinho-cached-list', JSON.stringify(state.serverVideos)); } catch {}
+
+      try {
+        const healthRes = await fetch('/api/health', { cache: 'no-store' });
+        if (healthRes.ok) {
+          const health = await healthRes.json();
+          state.serverMode = health.mode === 'cloud' ? 'cloud' : 'local';
+        }
+      } catch {}
     } catch {
       state.serverOnline = false;
+      if (state.serverVideos.length === 0) {
+        try {
+          const cached = JSON.parse(localStorage.getItem('cantinho-cached-list') || '[]');
+          if (Array.isArray(cached)) state.serverVideos = cached;
+        } catch {}
+      }
     }
     updateNetworkPill();
   }
@@ -1045,11 +1063,10 @@
 
   // --- Boot ---
   async function init() {
-    await registerServiceWorker();
-    await loadOfflineVideos();
-    await loadServerVideos();
-    await refreshStorageUI();
+    registerServiceWorker(); // Run in background so it never delays video loading
+    await Promise.all([loadOfflineVideos(), loadServerVideos()]);
     renderVideos();
+    refreshStorageUI();
   }
 
   init();
