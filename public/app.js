@@ -382,8 +382,9 @@
             <div class="progress-track">
               <div class="progress-fill" style="width: ${activeDl.percent}%"></div>
             </div>
-            <div style="margin-top: 8px; display: flex; justify-content: flex-end;">
-              <button class="btn btn-soft btn-sm" data-action="pause-dl" data-id="${escapeHtml(v.id)}" type="button">Pausar</button>
+            <div style="margin-top: 8px; display: flex; justify-content: flex-end; gap: 8px;">
+              <button class="btn btn-soft btn-sm" data-action="pause-dl" data-id="${escapeHtml(v.id)}" type="button">⏸️ Pausar</button>
+              <button class="btn btn-danger-soft btn-sm" data-action="cancel-dl" data-id="${escapeHtml(v.id)}" type="button">✕ Cancelar</button>
             </div>
           </div>
         `;
@@ -394,7 +395,7 @@
       } else if (v.offlinePartial && state.serverOnline) {
         actionHtml = `
           <button class="btn btn-primary" data-action="download" data-id="${escapeHtml(v.id)}" type="button">⬇️ Continuar (${v.offlineProgress}%)</button>
-          <button class="btn btn-soft" data-action="play" data-id="${escapeHtml(v.id)}" type="button">▶ Ver</button>
+          <button class="btn btn-danger-soft" data-action="cancel-dl" data-id="${escapeHtml(v.id)}" type="button">✕ Cancelar</button>
         `;
       } else if (state.serverOnline) {
         actionHtml = state.serverMode === 'cloud'
@@ -440,7 +441,7 @@
   }
 
   // Event delegation for video cards
-  videoGrid.addEventListener('click', (e) => {
+  videoGrid.addEventListener('click', async (e) => {
     const target = e.target.closest('[data-action]');
     if (!target) return;
     const action = target.dataset.action;
@@ -454,7 +455,23 @@
       startOfflineDownload(video);
     } else if (action === 'pause-dl') {
       const dl = state.activeDownloads.get(id);
-      if (dl && dl.controller) dl.controller.abort();
+      if (dl && dl.controller) {
+        dl.cancelAndDelete = false;
+        dl.controller.abort();
+      }
+    } else if (action === 'cancel-dl') {
+      const dl = state.activeDownloads.get(id);
+      if (dl && dl.controller) {
+        dl.cancelAndDelete = true;
+        dl.controller.abort();
+      } else {
+        await OfflineStore.removeOfflineVideo(id);
+        await loadOfflineVideos();
+        await refreshStorageUI();
+        renderVideos();
+        renderManageList();
+        showToast('Download cancelado e espaço liberado!');
+      }
     }
   });
 
@@ -490,8 +507,14 @@
       );
       showToast(`"${video.title}" salvo! Já pode assistir sem internet.`);
     } catch (err) {
+      const dlEntry = state.activeDownloads.get(video.id);
       if (err && err.name === 'AbortError') {
-        showToast('Download pausado. Você pode continuar depois de onde parou.');
+        if (dlEntry && dlEntry.cancelAndDelete) {
+          await OfflineStore.removeOfflineVideo(video.id);
+          showToast('Download cancelado e espaço do aparelho liberado!');
+        } else {
+          showToast('Download pausado. Você pode continuar depois de onde parou.');
+        }
       } else {
         showToast('Não foi possível salvar no aparelho. Verifique o espaço livre.', 4000);
       }
