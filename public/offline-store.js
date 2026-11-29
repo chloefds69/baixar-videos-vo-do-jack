@@ -339,6 +339,8 @@ const OfflineStore = (() => {
     getSavedVideo,
     downloadVideoOffline,
     saveLocalFileOffline,
+    extractFileMetadata,
+    formatDurationText,
     removeOfflineVideo,
     isServiceWorkerControlled,
     CHUNK_SIZE

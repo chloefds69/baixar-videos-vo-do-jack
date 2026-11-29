@@ -1,6 +1,7 @@
 (() => {
   const state = {
     serverOnline: true,
+    serverMode: 'local', // 'local' | 'cloud'
     serverVideos: [],
     offlineVideos: new Map(), // id -> meta
     activeDownloads: new Map(), // id -> { percent, downloadedBytes, totalBytes, controller }
@@ -183,7 +184,7 @@
     familyHoldBtn,
     familyHoldFill,
     1200,
-    () => openFamilyModal('youtube'),
+    () => openFamilyModal(state.serverMode === 'cloud' ? 'upload' : 'youtube'),
     'Segure o botão "Área da Família" por 1 segundo para abrir'
   );
 
@@ -247,9 +248,16 @@
 
   async function loadServerVideos() {
     try {
-      const res = await fetch('/api/videos', { cache: 'no-store' });
-      if (!res.ok) throw new Error('offline');
-      state.serverVideos = await res.json();
+      const [healthRes, videosRes] = await Promise.all([
+        fetch('/api/health', { cache: 'no-store' }),
+        fetch('/api/videos', { cache: 'no-store' })
+      ]);
+      if (!videosRes.ok) throw new Error('offline');
+      if (healthRes.ok) {
+        const health = await healthRes.json();
+        state.serverMode = health.mode === 'cloud' ? 'cloud' : 'local';
+      }
+      state.serverVideos = await videosRes.json();
       state.serverOnline = true;
     } catch {
       state.serverOnline = false;
@@ -260,7 +268,7 @@
   function updateNetworkPill() {
     if (state.serverOnline) {
       networkStatus.classList.remove('offline');
-      networkStatusText.textContent = 'Conectado ao Wi-Fi';
+      networkStatusText.textContent = state.serverMode === 'cloud' ? 'Online (Nuvem)' : 'Conectado ao Wi-Fi';
     } else {
       networkStatus.classList.add('offline');
       networkStatusText.textContent = 'Sem internet (Modo Offline)';
@@ -388,10 +396,15 @@
           <button class="btn btn-soft" data-action="play" data-id="${escapeHtml(v.id)}" type="button">▶ Ver</button>
         `;
       } else if (state.serverOnline) {
-        actionHtml = `
-          <button class="btn btn-sage" data-action="download" data-id="${escapeHtml(v.id)}" type="button">📱 Salvar p/ fora de casa</button>
-          <button class="btn btn-soft" data-action="play" data-id="${escapeHtml(v.id)}" type="button">▶ Ver</button>
-        `;
+        actionHtml = state.serverMode === 'cloud'
+          ? `
+            <button class="btn btn-primary" data-action="play" data-id="${escapeHtml(v.id)}" type="button">▶ Assistir agora</button>
+            <button class="btn btn-soft" data-action="download" data-id="${escapeHtml(v.id)}" type="button" title="Opcional: salvar no celular para ver sem internet">📱 Offline</button>
+          `
+          : `
+            <button class="btn btn-sage" data-action="download" data-id="${escapeHtml(v.id)}" type="button">📱 Salvar p/ fora de casa</button>
+            <button class="btn btn-soft" data-action="play" data-id="${escapeHtml(v.id)}" type="button">▶ Ver</button>
+          `;
       } else {
         actionHtml = `
           <button class="btn btn-soft" disabled type="button">Precisa do Wi-Fi para baixar</button>
@@ -725,13 +738,111 @@
     showToast('Download cancelado.');
   });
 
-  // --- Direct File Upload (works both with local server AND directly offline on Cloudflare Pages!) ---
+  // --- Direct File Upload (Multipart R2 on Cloudflare, FormData on local PC, IndexedDB when offline) ---
+  async function uploadToCloudflareR2(file, customTitle) {
+    const PART_SIZE = 10 * 1024 * 1024; // 10 MB per part (supports 8h+ videos!)
+    uploadSubmitBtn.disabled = true;
+    uploadProgressBox.style.display = 'block';
+    uploadPercent.textContent = 'Preparando capa...';
+    uploadFill.style.width = '2%';
+
+    let initData = null;
+    try {
+      const probe = await OfflineStore.extractFileMetadata(file);
+      const cleanTitle = (customTitle || '').trim() || file.name.replace(/\.[^.]+$/, '') || 'Desenho sem título';
+
+      const initRes = await fetch('/api/upload/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: cleanTitle,
+          filename: file.name,
+          mimeType: file.type || 'video/mp4',
+          size: file.size
+        })
+      });
+      if (!initRes.ok) throw new Error('Falha ao iniciar envio para a nuvem.');
+      initData = await initRes.json();
+
+      const parts = [];
+      if (initData.singlePart) {
+        uploadPercent.textContent = 'Enviando...';
+        uploadFill.style.width = '50%';
+        const putRes = await fetch(
+          `/api/upload/single?key=${encodeURIComponent(initData.key)}&mimeType=${encodeURIComponent(file.type || 'video/mp4')}`,
+          { method: 'PUT', body: file }
+        );
+        if (!putRes.ok) throw new Error('Falha ao enviar o vídeo.');
+        uploadPercent.textContent = '95%';
+        uploadFill.style.width = '95%';
+      } else {
+        const totalParts = Math.ceil(file.size / PART_SIZE);
+        for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
+          const start = (partNumber - 1) * PART_SIZE;
+          const end = Math.min(start + PART_SIZE, file.size);
+          const chunk = file.slice(start, end);
+
+          const partRes = await fetch(
+            `/api/upload/part?key=${encodeURIComponent(initData.key)}&uploadId=${encodeURIComponent(initData.uploadId)}&partNumber=${partNumber}`,
+            { method: 'PUT', body: chunk }
+          );
+          if (!partRes.ok) throw new Error(`Erro ao enviar parte ${partNumber} de ${totalParts}`);
+          const partInfo = await partRes.json();
+          parts.push(partInfo);
+
+          const pct = Math.min(98, Math.round((partNumber / totalParts) * 98));
+          uploadPercent.textContent = `${pct}% (${partNumber}/${totalParts})`;
+          uploadFill.style.width = `${pct}%`;
+        }
+      }
+
+      uploadPercent.textContent = 'Finalizando...';
+      const completeRes = await fetch('/api/upload/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: initData.id,
+          key: initData.key,
+          uploadId: initData.uploadId,
+          singlePart: initData.singlePart,
+          parts,
+          title: cleanTitle,
+          mimeType: file.type || 'video/mp4',
+          size: file.size,
+          duration: probe.duration,
+          durationText: OfflineStore.formatDurationText(probe.duration),
+          quality: 'Nuvem',
+          thumbnailDataUrl: probe.thumbnailDataUrl
+        })
+      });
+      if (!completeRes.ok) throw new Error('Erro ao finalizar vídeo na nuvem.');
+
+      uploadFile.value = '';
+      uploadTitle.value = '';
+      showToast('Vídeo publicado no site! Já pode assistir de qualquer celular ☀️');
+      await loadServerVideos();
+      renderVideos();
+      renderManageList();
+    } catch (err) {
+      if (initData && !initData.singlePart && initData.uploadId) {
+        fetch('/api/upload/abort', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: initData.key, uploadId: initData.uploadId })
+        }).catch(() => {});
+      }
+      showToast(err?.message || 'Erro ao enviar para a nuvem.', 4000);
+    } finally {
+      uploadSubmitBtn.disabled = false;
+      uploadProgressBox.style.display = 'none';
+    }
+  }
+
   uploadForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const file = uploadFile.files[0];
     if (!file) return;
 
-    // If running statically (e.g. Cloudflare Pages) or offline, save directly into device IndexedDB!
     if (!state.serverOnline) {
       uploadSubmitBtn.disabled = true;
       uploadProgressBox.style.display = 'block';
@@ -755,6 +866,11 @@
         uploadSubmitBtn.disabled = false;
         uploadProgressBox.style.display = 'none';
       }
+      return;
+    }
+
+    if (state.serverMode === 'cloud') {
+      await uploadToCloudflareR2(file, uploadTitle.value.trim());
       return;
     }
 
