@@ -1,0 +1,20 @@
+{
+  "name": "Cantinho dos Desenhos",
+  "short_name": "Desenhos",
+  "description": "Desenhos salvos para assistir sem internet com cores suaves e calmas",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FDF8F0",
+  "theme_color": "#F3DFC1",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

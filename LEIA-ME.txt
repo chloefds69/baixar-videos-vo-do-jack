@@ -1,0 +1,41 @@
+===========================================================
+   CANTINHO DOS DESENHOS — Guia Rápido para a Família
+===========================================================
+
+1. COMO ABRIR NO COMPUTADOR
+   - Dê dois cliques no arquivo: INICIAR_APP.bat
+   - Uma janela preta vai abrir mostrando o endereço do Wi-Fi
+     (por exemplo: http://192.168.1.71:3000) e o site vai
+     abrir automaticamente no navegador.
+   - Deixe a janela preta aberta enquanto baixa vídeos do
+     YouTube ou transfere os desenhos para o celular dela.
+
+2. COMO ADICIONAR DESENHOS (ATÉ 8 HORAS)
+   - No site, segure o botão "Área da Família" por 1 segundo.
+   - Na aba "Trazer do YouTube", cole o link do vídeo.
+   - Para vídeos de 4 a 8 horas, deixe na qualidade "360p"
+     (fica ótimo na tela do celular/tablet e economiza muito
+     espaço!).
+   - Clique em "Baixar desenho para o servidor" e aguarde.
+
+3. COMO DEIXAR NO CELULAR / TABLET ANDROID PARA VER SEM INTERNET
+   (Faz esse passo só 1 vez no celular dela!)
+   - Conecte o celular dela no mesmo Wi-Fi do computador.
+   - No Chrome do celular, acesse:
+     chrome://flags/#unsafely-treat-insecure-origin-as-secure
+   - Ative (Enabled), cole o endereço do Wi-Fi (ex: http://192.168.1.71:3000)
+     na caixinha e toque em "Relaunch".
+   - Abra o site pelo QR Code (em Área da Família -> Celular da Vó),
+     toque nos 3 pontinhos do Chrome e escolha
+     "Adicionar à tela inicial".
+   - Agora toque em "Salvar p/ fora de casa" nos desenhos que
+     quiser deixar no celular dela!
+
+4. DICAS PARA A VÓ
+   - Quando estiver fora de casa, ela pode abrir o aplicativo
+     mesmo sem internet (funciona até no modo avião).
+   - Enquanto o desenho toca, toque em "Travar Tela" (cadeado)
+     para que toques acidentais não pausem ou fechem o vídeo.
+     Para destravar, basta segurar o cadeado no canto por 2s.
+   - O aplicativo lembra automaticamente onde o desenho parou!
+===========================================================

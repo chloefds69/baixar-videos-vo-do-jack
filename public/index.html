@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F3DFC1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Cantinho dos Desenhos</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/icon.svg" alt="Cantinho dos Desenhos" class="brand-icon" />
+        <div>
+          <h1 class="brand-title">Cantinho dos Desenhos</h1>
+          <p class="brand-sub">Desenhos salvos para assistir com calma</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="networkStatus" class="status-pill" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="networkStatusText">Conectado ao Wi-Fi</span>
+        </div>
+
+        <button id="themeToggleBtn" class="icon-btn" type="button" title="Alternar entre modo dia suave e modo noite suave">
+          <span id="themeToggleText">🌙 Noite</span>
+        </button>
+
+        <button id="familyHoldBtn" class="icon-btn hold-btn" type="button" title="Segure 1,5 segundo para abrir a Área da Família">
+          <div class="hold-fill" id="familyHoldFill"></div>
+          <span>⚙️ Área da Família</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div id="offlineSetupBanner" class="gentle-banner" style="display: none;">
+      <div>
+        <strong>Quase pronto para assistir sem internet neste celular!</strong>
+        Toque em <em>Área da Família → Celular da Vó</em> para ativar o modo offline em 1 minuto.
+      </div>
+      <button id="openConnectTabBtn" class="btn btn-primary btn-sm" type="button">Ver como ativar</button>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-pills">
+        <button id="filterAllBtn" class="pill-btn active" type="button">☀️ Todos os Desenhos</button>
+        <button id="filterOfflineBtn" class="pill-btn" type="button">📱 Salvos no Aparelho</button>
+      </div>
+      <div id="storageMini" class="storage-mini">Espaço no aparelho: calculando...</div>
+    </div>
+
+    <section id="videoGrid" class="video-grid" aria-label="Lista de desenhos"></section>
+
+    <section id="emptyState" class="empty-state" style="display: none;">
+      <div class="empty-icon">🌤️</div>
+      <h2 id="emptyTitle">Nenhum desenho salvo ainda</h2>
+      <p id="emptyDesc">Segure o botão "Área da Família" ali em cima para adicionar desenhos do YouTube ou enviar do computador.</p>
+      <button id="emptyActionBtn" class="btn btn-primary" type="button">Abrir Área da Família</button>
+    </section>
+  </main>
+
+  <!-- Modal: Área da Família / Vó -->
+  <div id="familyModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="familyModalTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="familyModalTitle">⚙️ Área da Família e da Vó</h2>
+        <button id="closeFamilyModalBtn" class="icon-btn" type="button">✕ Fechar</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="youtube" type="button">▶️ Trazer do YouTube</button>
+        <button class="tab-btn" data-tab="upload" type="button">📁 Enviar do PC</button>
+        <button class="tab-btn" data-tab="connect" type="button">📱 Celular da Vó (Offline)</button>
+        <button class="tab-btn" data-tab="manage" type="button">🗂️ Gerenciar Desenhos</button>
+      </div>
+
+      <!-- Tab 1: YouTube -->
+      <div id="tab-youtube" class="tab-content active">
+        <form id="youtubeForm">
+          <div class="field">
+            <label for="ytUrl">Link do vídeo no YouTube</label>
+            <input id="ytUrl" class="input" type="url" placeholder="https://www.youtube.com/watch?v=..." required />
+            <small>Suporta vídeos longos de até 8 horas ou mais. O computador baixa e prepara tudo automaticamente.</small>
+          </div>
+
+          <div class="field">
+            <label for="ytTitle">Nome carinhoso do desenho (opcional)</label>
+            <input id="ytTitle" class="input" type="text" placeholder="Ex: Galinha Pintadinha - 8 Horas" />
+          </div>
+
+          <div class="field">
+            <label for="ytQuality">Qualidade do vídeo (pense no espaço do celular)</label>
+            <select id="ytQuality" class="select">
+              <option value="360" selected>360p — Recomendado para vídeos de 4h a 8h (leve, ~600 MB a 1,2 GB)</option>
+              <option value="480">480p — Equilibrado, ótimo para tablet (~1,2 GB a 2,2 GB em 8h)</option>
+              <option value="720">720p — Alta qualidade (melhor para desenhos mais curtos)</option>
+            </select>
+          </div>
+
+          <button id="ytSubmitBtn" class="btn btn-primary" type="submit">⬇️ Baixar desenho para o servidor</button>
+        </form>
+
+        <div id="jobsList"></div>
+      </div>
+
+      <!-- Tab 2: Upload local -->
+      <div id="tab-upload" class="tab-content">
+        <form id="uploadForm">
+          <div class="field">
+            <label for="uploadFile">Escolher arquivo de vídeo (.mp4, .webm, .mkv)</label>
+            <input id="uploadFile" class="input" type="file" accept="video/*" required />
+            <small>Ótimo se você já tiver um desenho salvo no computador.</small>
+          </div>
+
+          <div class="field">
+            <label for="uploadTitle">Nome do desenho (opcional)</label>
+            <input id="uploadTitle" class="input" type="text" placeholder="Ex: Mundo Bita - Coletânea" />
+          </div>
+
+          <button id="uploadSubmitBtn" class="btn btn-primary" type="submit">📤 Enviar desenho</button>
+        </form>
+
+        <div id="uploadProgressBox" class="job-card" style="display: none;">
+          <div class="job-head">
+            <span class="job-title">Enviando vídeo...</span>
+            <span id="uploadPercent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="uploadFill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Conectar Celular Android Offline -->
+      <div id="tab-connect" class="tab-content">
+        <div class="connect-grid">
+          <div class="qr-box">
+            <img id="qrImage" alt="QR Code do Wi-Fi" />
+          </div>
+          <div>
+            <h3 style="margin-top: 0;">Abrir no celular ou tablet Android</h3>
+            <p style="margin: 6px 0 10px; color: var(--text-soft);">
+              Conecte o celular dela no <strong>mesmo Wi-Fi</strong> deste computador e aponte a câmera para o QR Code ou digite este endereço no Chrome:
+            </p>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <span id="lanUrlText" class="code-chip">Carregando...</span>
+              <button id="copyLanUrlBtn" class="btn btn-soft btn-sm" type="button">Copiar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="job-card">
+          <div class="job-title" style="margin-bottom: 6px;">📱 Como ativar o modo 100% Sem Internet no Android (faz só 1 vez):</div>
+          <ol class="step-list">
+            <li>No Chrome do celular Android, abra o endereço <span id="flagText" class="code-chip">chrome://flags/#unsafely-treat-insecure-origin-as-secure</span></li>
+            <li>Ative a opção (<strong>Enabled</strong>) e cole o endereço do Wi-Fi (<span id="lanUrlInline" class="code-chip">...</span>) na caixinha de texto.</li>
+            <li>Toque em <strong>Relaunch</strong> (Reiniciar Chrome). Depois abra o site novamente, toque nos 3 pontinhos do Chrome e escolha <strong>"Adicionar à tela inicial"</strong>.</li>
+            <li>Pronto! Agora basta tocar em <strong>"Salvar no celular"</strong> nos desenhos enquanto estiver no Wi-Fi. Fora de casa, funciona até no modo avião!</li>
+          </ol>
+        </div>
+
+        <div class="job-card">
+          <div class="job-head">
+            <span class="job-title">💾 Armazenamento neste aparelho</span>
+            <span id="storageDetailText">Calculando...</span>
+          </div>
+          <div class="progress-track">
+            <div id="storageBarFill" class="progress-fill sage" style="width: 0%;"></div>
+          </div>
+          <small style="display: block; margin-top: 8px; color: var(--text-soft);">
+            Status do modo offline neste navegador: <strong id="swStatusText">verificando...</strong>
+          </small>
+        </div>
+      </div>
+
+      <!-- Tab 4: Gerenciar -->
+      <div id="tab-manage" class="tab-content">
+        <p style="margin-top: 0; color: var(--text-soft);">
+          Aqui você pode renomear desenhos, baixar o arquivo MP4 direto para a galeria do celular, ou liberar espaço.
+        </p>
+        <div id="manageList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Player Calmo com Cadeado (Trava de Tela) -->
+  <div id="playerOverlay" class="player-overlay" role="dialog" aria-modal="true" aria-label="Reprodutor de desenho">
+    <div class="player-header">
+      <button id="closePlayerBtn" class="player-btn" type="button">← Voltar</button>
+      <h2 id="playerTitle" class="player-title">Desenho</h2>
+      <button id="lockScreenBtn" class="player-btn" type="button">🔒 Travar Tela</button>
+    </div>
+
+    <div class="player-stage">
+      <video id="videoPlayer" playsinline preload="metadata" controls></video>
+      <div class="lock-shield" id="lockShield" title="Tela travada para evitar toques acidentais"></div>
+      <button id="unlockHoldBtn" class="unlock-pill" type="button">
+        <div class="hold-fill" id="unlockHoldFill"></div>
+        <span>🔒 Segure 2s para destravar</span>
+      </button>
+    </div>
+
+    <div class="player-controls">
+      <button id="restartBtn" class="player-btn" type="button">⏮️ Do início</button>
+      <button id="back15Btn" class="player-btn" type="button">↺ -15s</button>
+      <button id="playPauseBtn" class="player-btn primary" type="button">⏸️ Pausar</button>
+      <button id="fwd15Btn" class="player-btn" type="button">↻ +15s</button>
+      <button id="fullscreenBtn" class="player-btn" type="button">⛶ Tela Cheia</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/offline-store.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
