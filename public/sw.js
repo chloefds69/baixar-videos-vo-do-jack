@@ -1,4 +1,4 @@
-const APP_CACHE = 'cantinho-shell-v2';
+const APP_CACHE = 'cantinho-shell-v3';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -183,22 +183,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for app shell so it opens 100% offline in Airplane Mode
+  // Network-first for app shell so updates load immediately, with offline cache fallback
   if (event.request.method === 'GET' && url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        const networkFetch = fetch(event.request)
-          .then((res) => {
-            if (res && res.status === 200 && res.type === 'basic') {
-              const clone = res.clone();
-              caches.open(APP_CACHE).then((cache) => cache.put(event.request, clone));
-            }
-            return res;
-          })
-          .catch(() => cached || caches.match('/index.html'));
-
-        return cached || networkFetch;
-      })
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(APP_CACHE).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/index.html')))
     );
   }
 });

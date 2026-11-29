@@ -203,7 +203,8 @@
   async function registerServiceWorker() {
     if ('serviceWorker' in navigator) {
       try {
-        await navigator.serviceWorker.register('/sw.js');
+        const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+        reg.update().catch(() => {});
         await navigator.serviceWorker.ready;
       } catch (err) {
         console.warn('Service Worker não pôde ser ativado:', err);
@@ -272,7 +273,7 @@
     } else {
       networkStatus.classList.add('offline');
       networkStatusText.textContent = 'Sem internet (Modo Offline)';
-      if (state.filter === 'all') {
+      if (state.filter === 'all' && state.offlineVideos.size > 0) {
         state.filter = 'offline';
         syncFilterButtons();
       }
@@ -507,8 +508,8 @@
   let posSaveTimer = null;
 
   function openPlayer(video) {
-    if (!video.offlineComplete && !state.serverOnline) {
-      showToast('Esse desenho ainda não foi salvo neste aparelho.');
+    if (!video.offlineComplete && !state.serverOnline && !video.onServer) {
+      showToast('Sem conexão no momento para carregar esse desenho.');
       return;
     }
 
