@@ -80,6 +80,33 @@ function sanitizeFileName(name) {
     .slice(0, 80) || 'desenho';
 }
 
+const VALID_CATEGORIES = new Set(['luna', 'bita', 'peppa', 'outros']);
+
+function inferCategory(title, explicit) {
+  if (explicit && VALID_CATEGORIES.has(String(explicit).toLowerCase())) {
+    return String(explicit).toLowerCase();
+  }
+  const t = String(title || '').toLowerCase();
+  if (t.includes('luna')) return 'luna';
+  if (t.includes('bita')) return 'bita';
+  if (t.includes('peppa')) return 'peppa';
+  return 'outros';
+}
+
+function extractYouTubeId(rawUrl) {
+  const str = String(rawUrl || '').trim();
+  const patterns = [
+    /[?&]v=([a-zA-Z0-9_-]{11})/,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})/
+  ];
+  for (const re of patterns) {
+    const m = str.match(re);
+    if (m) return m[1];
+  }
+  return '';
+}
+
 function formatDuration(seconds) {
   const s = Math.max(0, Math.floor(Number(seconds) || 0));
   const h = Math.floor(s / 3600);
@@ -165,11 +192,63 @@ app.get('/api/network-info', async (_req, res) => {
 
 app.get('/api/videos', (_req, res) => {
   const library = readLibrary();
-  const valid = library.filter((v) => fs.existsSync(path.join(VIDEOS_DIR, v.filename)));
+  const valid = library
+    .filter((v) => v.sourceType === 'youtube' || (v.filename && fs.existsSync(path.join(VIDEOS_DIR, v.filename))))
+    .map((v) => ({ ...v, category: inferCategory(v.title, v.category) }));
   if (valid.length !== library.length) {
     writeLibrary(valid);
   }
   res.json(valid);
+});
+
+app.post('/api/links', async (req, res) => {
+  const { url, title = '', category = '', duration = 0, durationText = '' } = req.body || {};
+  const youtubeId = extractYouTubeId(url);
+  if (!youtubeId) {
+    return res.status(400).json({ error: 'Cole um link válido do YouTube.' });
+  }
+  let cleanTitle = String(title || '').trim();
+  let channel = 'YouTube';
+  if (!cleanTitle) {
+    try {
+      const oembedRes = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${youtubeId}`)}&format=json`
+      );
+      if (oembedRes.ok) {
+        const info = await oembedRes.json();
+        if (info?.title) cleanTitle = String(info.title).trim();
+        if (info?.author_name) channel = String(info.author_name).trim();
+      }
+    } catch {}
+  }
+  const finalTitle = cleanTitle || 'Desenho do YouTube';
+  const cat = inferCategory(finalTitle, category);
+  const library = readLibrary();
+  const existingIdx = library.findIndex((v) => v.youtubeId === youtubeId && v.sourceType === 'youtube');
+  const entry = {
+    id: existingIdx >= 0 ? library[existingIdx].id : `yt-${cat}-${youtubeId}`,
+    youtubeId,
+    sourceType: 'youtube',
+    category: cat,
+    title: finalTitle,
+    channel,
+    sourceUrl: `https://www.youtube.com/watch?v=${youtubeId}`,
+    filename: '',
+    mimeType: 'video/mp4',
+    size: 0,
+    duration: Number(duration) || 0,
+    durationText: String(durationText || '').trim() || formatDuration(duration),
+    quality: 'YouTube',
+    thumbnail: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`,
+    addedAt: Date.now()
+  };
+  if (existingIdx >= 0) {
+    library[existingIdx] = entry;
+  } else {
+    library.unshift(entry);
+  }
+  writeLibrary(library);
+  res.status(201).json(entry);
 });
 
 app.get('/api/jobs', (_req, res) => {
@@ -178,12 +257,13 @@ app.get('/api/jobs', (_req, res) => {
 });
 
 app.post('/api/import-youtube', (req, res) => {
-  const { url, quality = '360', customTitle = '' } = req.body || {};
+  const { url, quality = '360', customTitle = '', category = '' } = req.body || {};
   if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) {
     return res.status(400).json({ error: 'Cole um link válido do YouTube.' });
   }
 
   const cleanUrl = url.trim();
+  const youtubeId = extractYouTubeId(cleanUrl);
   const maxHeight = ['360', '480', '720'].includes(String(quality)) ? String(quality) : '360';
   const id = crypto.randomUUID();
   const outputTemplate = path.join(VIDEOS_DIR, `${id}.%(ext)s`);
@@ -191,6 +271,8 @@ app.post('/api/import-youtube', (req, res) => {
   const job = {
     id,
     url: cleanUrl,
+    youtubeId,
+    category: category || '',
     title: customTitle.trim() || 'Buscando desenho no YouTube...',
     quality: `${maxHeight}p`,
     status: 'starting',
@@ -329,9 +411,13 @@ app.post('/api/import-youtube', (req, res) => {
       }
 
       const stat = fs.statSync(path.join(VIDEOS_DIR, videoFile));
+      const finalTitle = metaTitle || 'Desenho sem título';
       const newVideo = {
         id,
-        title: metaTitle || 'Desenho sem título',
+        title: finalTitle,
+        category: inferCategory(finalTitle, category),
+        youtubeId,
+        sourceType: 'local',
         channel,
         sourceUrl: cleanUrl,
         filename: videoFile,
@@ -401,6 +487,9 @@ app.post('/api/upload', upload.single('video'), async (req, res) => {
   const newVideo = {
     id,
     title: rawTitle,
+    category: inferCategory(rawTitle, req.body.category),
+    youtubeId: (req.body.youtubeId || '').trim(),
+    sourceType: 'local',
     channel: 'Enviado do computador',
     sourceUrl: '',
     filename: req.file.filename,
@@ -428,6 +517,9 @@ app.patch('/api/videos/:id', (req, res) => {
   if (typeof req.body.title === 'string' && req.body.title.trim()) {
     item.title = req.body.title.trim();
   }
+  if (typeof req.body.category === 'string' && VALID_CATEGORIES.has(req.body.category.toLowerCase())) {
+    item.category = req.body.category.toLowerCase();
+  }
   writeLibrary(library);
   res.json(item);
 });
@@ -440,8 +532,10 @@ app.delete('/api/videos/:id', (req, res) => {
   const [removed] = library.splice(idx, 1);
   writeLibrary(library);
 
-  try { fs.unlinkSync(path.join(VIDEOS_DIR, removed.filename)); } catch {}
-  if (removed.thumbnail) {
+  if (removed.filename) {
+    try { fs.unlinkSync(path.join(VIDEOS_DIR, removed.filename)); } catch {}
+  }
+  if (removed.thumbnail && removed.thumbnail.startsWith('/thumbnails/')) {
     const thumbFile = path.basename(removed.thumbnail);
     try { fs.unlinkSync(path.join(THUMBS_DIR, thumbFile)); } catch {}
   }
@@ -453,7 +547,7 @@ app.delete('/api/videos/:id', (req, res) => {
 app.get('/api/videos/:id/stream', (req, res) => {
   const library = readLibrary();
   const item = library.find((v) => v.id === req.params.id);
-  if (!item) return res.status(404).send('Vídeo não encontrado');
+  if (!item || !item.filename) return res.status(404).send('Vídeo não encontrado');
 
   const filePath = path.join(VIDEOS_DIR, item.filename);
   if (!fs.existsSync(filePath)) return res.status(404).send('Arquivo não encontrado');

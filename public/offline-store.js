@@ -134,6 +134,8 @@ const OfflineStore = (() => {
     const meta = {
       id: video.id,
       title: video.title,
+      category: video.category || 'outros',
+      youtubeId: video.youtubeId || '',
       channel: video.channel || '',
       duration: video.duration || 0,
       durationText: video.durationText || '',
@@ -257,7 +259,7 @@ const OfflineStore = (() => {
     return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(sec).padStart(2, '0')}`;
   }
 
-  async function saveLocalFileOffline(file, customTitle, onProgress) {
+  async function saveLocalFileOffline(file, customTitle, onProgress, category = 'outros') {
     await requestPersistence();
 
     const id = (crypto.randomUUID ? crypto.randomUUID() : `local-${Date.now()}-${Math.random().toString(16).slice(2)}`);
@@ -269,6 +271,7 @@ const OfflineStore = (() => {
     const meta = {
       id,
       title,
+      category: category || 'outros',
       channel: 'Salvo neste aparelho',
       duration: probe.duration,
       durationText: formatDurationText(probe.duration),

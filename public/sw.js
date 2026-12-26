@@ -1,10 +1,11 @@
-const APP_CACHE = 'cantinho-shell-v5';
+const APP_CACHE = 'cantinho-shell-v6';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/styles.css',
   '/offline-store.js',
   '/app.js',
+  '/catalog.json',
   '/manifest.json',
   '/icon.svg'
 ];

@@ -18,14 +18,14 @@
         <img src="/icon.svg" alt="Cantinho dos Desenhos" class="brand-icon" />
         <div>
           <h1 class="brand-title">Cantinho dos Desenhos</h1>
-          <p class="brand-sub">Desenhos salvos para assistir com calma</p>
+          <p class="brand-sub">Escolha um desenho, toque em Baixar e assista sem internet</p>
         </div>
       </div>
 
       <div class="topbar-actions">
         <div id="networkStatus" class="status-pill" aria-live="polite">
           <span class="status-dot"></span>
-          <span id="networkStatusText">Conectado ao Wi-Fi</span>
+          <span id="networkStatusText">Conectado</span>
         </div>
 
         <button id="refreshBtn" class="icon-btn" type="button" title="Atualizar lista de desenhos">
@@ -36,7 +36,7 @@
           <span id="themeToggleText">🌙 Noite</span>
         </button>
 
-        <button id="familyHoldBtn" class="icon-btn hold-btn" type="button" title="Segure 1,5 segundo para abrir a Área da Família">
+        <button id="familyHoldBtn" class="icon-btn hold-btn" type="button" title="Segure 1 segundo para abrir a Área da Família">
           <div class="hold-fill" id="familyHoldFill"></div>
           <span>⚙️ Área da Família</span>
         </button>
@@ -53,23 +53,69 @@
       <button id="openConnectTabBtn" class="btn btn-primary btn-sm" type="button">Ver como ativar</button>
     </div>
 
-    <div class="filter-bar">
-      <div class="filter-pills">
-        <button id="filterAllBtn" class="pill-btn active" type="button">☀️ Todos os Desenhos</button>
-        <button id="filterOfflineBtn" class="pill-btn" type="button">📱 Salvos no Aparelho</button>
+    <!-- Categorias GRANDES e INTUITIVAS -->
+    <section class="category-section" aria-label="Categorias de desenhos">
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-heading">📺 Escolha a Categoria de Desenhos</h2>
+          <p class="section-sub">Toque em um desenho grande abaixo para ver os vídeos e baixar para assistir sem internet.</p>
+        </div>
+        <div id="storageMini" class="storage-mini">💾 Espaço usado no aparelho: calculando...</div>
       </div>
-      <div id="storageMini" class="storage-mini">Espaço no aparelho: calculando...</div>
+
+      <div id="categoryGrid" class="category-grid" role="tablist" aria-label="Categorias"></div>
+    </section>
+
+    <div class="list-header-bar">
+      <div id="activeCategoryLabel" class="active-category-label">🌟 Mostrando todos os desenhos</div>
+      <div id="videosCountBadge" class="count-pill">0 vídeos</div>
     </div>
 
     <section id="videoGrid" class="video-grid" aria-label="Lista de desenhos"></section>
 
     <section id="emptyState" class="empty-state" style="display: none;">
       <div class="empty-icon">🌤️</div>
-      <h2 id="emptyTitle">Nenhum desenho salvo ainda</h2>
-      <p id="emptyDesc">Segure o botão "Área da Família" ali em cima para adicionar desenhos do YouTube ou enviar do computador.</p>
-      <button id="emptyActionBtn" class="btn btn-primary" type="button">Abrir Área da Família</button>
+      <h2 id="emptyTitle">Nenhum desenho aqui ainda</h2>
+      <p id="emptyDesc">Toque em "Todos os Desenhos" ou abra a Área da Família para adicionar desenhos.</p>
+      <button id="emptyActionBtn" class="btn btn-primary btn-lg" type="button">Ver Todos os Desenhos</button>
     </section>
   </main>
+
+  <!-- Modal: Confirmação Grande de Desinstalar do Aparelho -->
+  <div id="uninstallModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="uninstallModalTitle">
+    <div class="modal-panel modal-compact">
+      <div class="confirm-icon">🗑️</div>
+      <h2 id="uninstallModalTitle" class="confirm-title">Desinstalar este desenho do celular?</h2>
+      <p id="uninstallModalDesc" class="confirm-desc"></p>
+      <div class="confirm-actions">
+        <button id="confirmUninstallBtn" class="btn btn-danger-big btn-lg" type="button">🗑️ SIM, DESINSTALAR</button>
+        <button id="cancelUninstallBtn" class="btn btn-soft btn-lg" type="button">← NÃO, MANTER BAIXADO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Ajuda / Opções para Baixar Vídeo do YouTube (Modo Nuvem) -->
+  <div id="ytDownloadModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ytDownloadModalTitle">
+    <div class="modal-panel modal-compact">
+      <div class="modal-header" style="margin-bottom: 10px;">
+        <h2 id="ytDownloadModalTitle">⬇️ Baixar Vídeo do YouTube</h2>
+        <button id="closeYtDownloadModalBtn" class="icon-btn" type="button">✕ Fechar</button>
+      </div>
+      <p id="ytDownloadVideoTitle" class="confirm-video-name"></p>
+      <p class="confirm-desc" style="text-align: left;">
+        Este desenho está salvo como <strong>link do YouTube</strong>. Você já pode assistir ele agora mesmo aqui no site com a <strong>Trava de Tela</strong>, ou escolher uma das opções abaixo para baixar:
+      </p>
+      <div class="yt-dl-options">
+        <button id="ytDlPlayNowBtn" class="btn btn-primary btn-lg" type="button">▶️ ASSISTIR AGORA AQUI NO SITE</button>
+        <a id="ytDlOpenYoutubeBtn" class="btn btn-download-big btn-lg" href="#" target="_blank" rel="noopener noreferrer">📱 ABRIR NO YOUTUBE PARA BAIXAR</a>
+        <button id="ytDlCopyLinkBtn" class="btn btn-soft btn-lg" type="button">📋 COPIAR LINK (PARA BAIXAR NO PC)</button>
+        <button id="ytDlUploadMp4Btn" class="btn btn-soft btn-lg" type="button">📤 JÁ TENHO O MP4 — ENVIAR PARA VER OFFLINE</button>
+      </div>
+      <small class="yt-dl-tip">
+        💡 Dica: Quando você envia o arquivo MP4 (ou baixa pelo computador com <strong>INICIAR_APP.bat</strong>), o vídeo fica com download direto dentro do app para tocar até no modo avião!
+      </small>
+    </div>
+  </div>
 
   <!-- Modal: Área da Família / Vó -->
   <div id="familyModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="familyModalTitle">
@@ -81,7 +127,7 @@
 
       <div class="tabs">
         <button class="tab-btn active" data-tab="youtube" type="button">▶️ Trazer do YouTube</button>
-        <button class="tab-btn" data-tab="upload" type="button">📁 Enviar do PC</button>
+        <button class="tab-btn" data-tab="upload" type="button">📁 Enviar MP4 (Offline)</button>
         <button class="tab-btn" data-tab="connect" type="button">📱 Celular da Vó (Offline)</button>
         <button class="tab-btn" data-tab="manage" type="button">🗂️ Gerenciar Desenhos</button>
       </div>
@@ -90,17 +136,27 @@
       <div id="tab-youtube" class="tab-content active">
         <form id="youtubeForm">
           <div class="field">
+            <label for="ytCategory">Categoria do desenho</label>
+            <select id="ytCategory" class="select">
+              <option value="luna">🚀 O Show da Luna!</option>
+              <option value="bita">🎩 Mundo Bita</option>
+              <option value="peppa">🐷 Peppa Pig</option>
+              <option value="outros">🎈 Outros Desenhos</option>
+            </select>
+          </div>
+
+          <div class="field">
             <label for="ytUrl">Link do vídeo no YouTube</label>
             <input id="ytUrl" class="input" type="url" placeholder="https://www.youtube.com/watch?v=..." required />
-            <small>Suporta vídeos longos de até 8 horas ou mais. O computador baixa e prepara tudo automaticamente.</small>
+            <small id="ytModeHint">Suporta vídeos longos de até 8 horas ou mais. Cole o link do YouTube aqui.</small>
           </div>
 
           <div class="field">
             <label for="ytTitle">Nome carinhoso do desenho (opcional)</label>
-            <input id="ytTitle" class="input" type="text" placeholder="Ex: Galinha Pintadinha - 8 Horas" />
+            <input id="ytTitle" class="input" type="text" placeholder="Ex: O Show da Luna! — Maratona 5 Horas" />
           </div>
 
-          <div class="field">
+          <div class="field" id="ytQualityField">
             <label for="ytQuality">Qualidade do vídeo (pense no espaço do celular)</label>
             <select id="ytQuality" class="select">
               <option value="360" selected>360p — Recomendado para vídeos de 4h a 8h (leve, ~600 MB a 1,2 GB)</option>
@@ -109,7 +165,7 @@
             </select>
           </div>
 
-          <button id="ytSubmitBtn" class="btn btn-primary" type="submit">⬇️ Baixar desenho para o servidor</button>
+          <button id="ytSubmitBtn" class="btn btn-primary btn-lg" type="submit">⬇️ Adicionar desenho do YouTube</button>
         </form>
 
         <div id="jobsList"></div>
@@ -119,17 +175,27 @@
       <div id="tab-upload" class="tab-content">
         <form id="uploadForm">
           <div class="field">
+            <label for="uploadCategory">Categoria do desenho</label>
+            <select id="uploadCategory" class="select">
+              <option value="luna">🚀 O Show da Luna!</option>
+              <option value="bita">🎩 Mundo Bita</option>
+              <option value="peppa">🐷 Peppa Pig</option>
+              <option value="outros">🎈 Outros Desenhos</option>
+            </select>
+          </div>
+
+          <div class="field">
             <label for="uploadFile">Escolher arquivo de vídeo (.mp4, .webm, .mkv)</label>
             <input id="uploadFile" class="input" type="file" accept="video/*" required />
-            <small>Ótimo se você já tiver um desenho salvo no computador.</small>
+            <small>Envie o arquivo MP4 para que fique disponível para baixar e assistir 100% sem internet em qualquer celular!</small>
           </div>
 
           <div class="field">
             <label for="uploadTitle">Nome do desenho (opcional)</label>
-            <input id="uploadTitle" class="input" type="text" placeholder="Ex: Mundo Bita - Coletânea" />
+            <input id="uploadTitle" class="input" type="text" placeholder="Ex: Mundo Bita — Coletânea 3 Horas" />
           </div>
 
-          <button id="uploadSubmitBtn" class="btn btn-primary" type="submit">📤 Enviar desenho</button>
+          <button id="uploadSubmitBtn" class="btn btn-primary btn-lg" type="submit">📤 Enviar desenho para baixar offline</button>
         </form>
 
         <div id="uploadProgressBox" class="job-card" style="display: none;">
@@ -152,7 +218,7 @@
           <div>
             <h3 style="margin-top: 0;">Abrir no celular ou tablet Android</h3>
             <p style="margin: 6px 0 10px; color: var(--text-soft);">
-              Conecte o celular dela no <strong>mesmo Wi-Fi</strong> deste computador e aponte a câmera para o QR Code ou digite este endereço no Chrome:
+              Abra este endereço no Chrome do celular ou tablet e toque nos 3 pontinhos → <strong>"Adicionar à tela inicial"</strong> para virar um aplicativo!
             </p>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
               <span id="lanUrlText" class="code-chip">Carregando...</span>
@@ -162,12 +228,20 @@
         </div>
 
         <div class="job-card">
-          <div class="job-title" style="margin-bottom: 6px;">📱 Como ativar o modo 100% Sem Internet no Android (faz só 1 vez):</div>
+          <div class="job-title" style="margin-bottom: 6px;">📱 Como baixar e assistir 100% Sem Internet no celular:</div>
           <ol class="step-list">
-            <li>No Chrome do celular Android, abra o endereço <span id="flagText" class="code-chip">chrome://flags/#unsafely-treat-insecure-origin-as-secure</span></li>
-            <li>Ative a opção (<strong>Enabled</strong>) e cole o endereço do Wi-Fi (<span id="lanUrlInline" class="code-chip">...</span>) na caixinha de texto.</li>
-            <li>Toque em <strong>Relaunch</strong> (Reiniciar Chrome). Depois abra o site novamente, toque nos 3 pontinhos do Chrome e escolha <strong>"Adicionar à tela inicial"</strong>.</li>
-            <li>Pronto! Agora basta tocar em <strong>"Salvar no celular"</strong> nos desenhos enquanto estiver no Wi-Fi. Fora de casa, funciona até no modo avião!</li>
+            <li>Escolha a categoria (<strong>O Show da Luna!</strong>, <strong>Mundo Bita</strong> ou <strong>Peppa Pig</strong>).</li>
+            <li>Toque no botão verde grande <strong>"⬇️ BAIXAR PARA VER OFFLINE"</strong> nos vídeos disponíveis.</li>
+            <li>Depois de baixado, o vídeo aparece em <strong>"📱 Baixados (Offline)"</strong> e toca até no modo avião!</li>
+            <li>Para liberar espaço no celular, toque no botão <strong>"🗑️ DESINSTALAR DO APARELHO"</strong> no próprio vídeo.</li>
+          </ol>
+        </div>
+
+        <div class="job-card" id="localChromeFlagCard">
+          <div class="job-title" style="margin-bottom: 6px;">🔧 Somente para uso pelo Wi-Fi local (PC):</div>
+          <ol class="step-list">
+            <li>No Chrome do celular Android, abra <span id="flagText" class="code-chip">chrome://flags/#unsafely-treat-insecure-origin-as-secure</span></li>
+            <li>Ative (<strong>Enabled</strong>), cole o endereço (<span id="lanUrlInline" class="code-chip">...</span>) e toque em <strong>Relaunch</strong>.</li>
           </ol>
         </div>
 
@@ -188,7 +262,7 @@
       <!-- Tab 4: Gerenciar -->
       <div id="tab-manage" class="tab-content">
         <p style="margin-top: 0; color: var(--text-soft);">
-          Aqui você pode renomear desenhos, baixar o arquivo MP4 direto para a galeria do celular, ou liberar espaço.
+          Aqui você pode renomear desenhos, trocar categoria, baixar o MP4 direto ou liberar espaço.
         </p>
         <div id="manageList"></div>
       </div>
@@ -200,11 +274,12 @@
     <div class="player-header">
       <button id="closePlayerBtn" class="player-btn" type="button">← Voltar</button>
       <h2 id="playerTitle" class="player-title">Desenho</h2>
-      <button id="lockScreenBtn" class="player-btn" type="button">🔒 Travar Tela</button>
+      <button id="lockScreenBtn" class="player-btn primary" type="button">🔒 Travar Tela</button>
     </div>
 
     <div class="player-stage">
       <video id="videoPlayer" playsinline preload="metadata" controls></video>
+      <div id="ytPlayerWrap" class="yt-player-wrap" style="display: none;"></div>
       <div class="lock-shield" id="lockShield" title="Tela travada para evitar toques acidentais"></div>
       <button id="unlockHoldBtn" class="unlock-pill" type="button">
         <div class="hold-fill" id="unlockHoldFill"></div>
@@ -212,12 +287,17 @@
       </button>
     </div>
 
-    <div class="player-controls">
+    <div class="player-controls" id="videoControlsBar">
       <button id="restartBtn" class="player-btn" type="button">⏮️ Do início</button>
       <button id="back15Btn" class="player-btn" type="button">↺ -15s</button>
       <button id="playPauseBtn" class="player-btn primary" type="button">⏸️ Pausar</button>
       <button id="fwd15Btn" class="player-btn" type="button">↻ +15s</button>
       <button id="fullscreenBtn" class="player-btn" type="button">⛶ Tela Cheia</button>
+    </div>
+
+    <div class="player-controls" id="ytControlsBar" style="display: none;">
+      <a id="openInYtPlayerBtn" class="player-btn" href="#" target="_blank" rel="noopener noreferrer">📺 Abrir no YouTube</a>
+      <button id="ytFullscreenBtn" class="player-btn primary" type="button">⛶ Tela Cheia</button>
     </div>
   </div>
 

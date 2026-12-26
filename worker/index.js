@@ -19,6 +19,33 @@ function sanitizeFileName(name) {
     .slice(0, 80) || 'desenho';
 }
 
+const VALID_CATEGORIES = new Set(['luna', 'bita', 'peppa', 'outros']);
+
+function inferCategory(title, explicit) {
+  if (explicit && VALID_CATEGORIES.has(String(explicit).toLowerCase())) {
+    return String(explicit).toLowerCase();
+  }
+  const t = String(title || '').toLowerCase();
+  if (t.includes('luna')) return 'luna';
+  if (t.includes('bita')) return 'bita';
+  if (t.includes('peppa')) return 'peppa';
+  return 'outros';
+}
+
+function extractYouTubeId(rawUrl) {
+  const str = String(rawUrl || '').trim();
+  const patterns = [
+    /[?&]v=([a-zA-Z0-9_-]{11})/,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})/
+  ];
+  for (const re of patterns) {
+    const m = str.match(re);
+    if (m) return m[1];
+  }
+  return '';
+}
+
 function formatDuration(seconds) {
   const s = Math.max(0, Math.floor(Number(seconds) || 0));
   if (!s) return '';
@@ -33,7 +60,11 @@ async function readLibrary(bucket) {
   if (!obj) return [];
   try {
     const data = await obj.json();
-    return Array.isArray(data) ? data : [];
+    if (!Array.isArray(data)) return [];
+    return data.map((item) => ({
+      ...item,
+      category: inferCategory(item.title, item.category)
+    }));
   } catch {
     return [];
   }
@@ -99,6 +130,64 @@ export default {
         return json(library);
       }
 
+      // Add a YouTube link directly to the cloud library
+      if (pathname === '/api/links' && method === 'POST') {
+        const body = await request.json();
+        const rawUrl = String(body?.url || '').trim();
+        const youtubeId = extractYouTubeId(rawUrl);
+        if (!youtubeId) {
+          return json({ error: 'Cole um link válido do YouTube (ex: youtube.com/watch?v=...).' }, 400);
+        }
+
+        let title = String(body?.title || '').trim();
+        let channel = 'YouTube';
+        if (!title) {
+          try {
+            const oembedRes = await fetch(
+              `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${youtubeId}`)}&format=json`
+            );
+            if (oembedRes.ok) {
+              const info = await oembedRes.json();
+              if (info?.title) title = String(info.title).trim();
+              if (info?.author_name) channel = String(info.author_name).trim();
+            }
+          } catch {}
+        }
+
+        const cleanTitle = title || 'Desenho do YouTube';
+        const category = inferCategory(cleanTitle, body?.category);
+        const duration = Number(body?.duration) || 0;
+        const durationText = String(body?.durationText || '').trim() || formatDuration(duration);
+
+        const library = await readLibrary(bucket);
+        const existingIdx = library.findIndex((v) => v.youtubeId === youtubeId && v.sourceType === 'youtube');
+        const entry = {
+          id: existingIdx >= 0 ? library[existingIdx].id : `yt-${category}-${youtubeId}`,
+          youtubeId,
+          sourceType: 'youtube',
+          category,
+          title: cleanTitle,
+          channel,
+          sourceUrl: `https://www.youtube.com/watch?v=${youtubeId}`,
+          filename: '',
+          mimeType: 'video/mp4',
+          size: 0,
+          duration,
+          durationText,
+          quality: 'YouTube',
+          thumbnail: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`,
+          addedAt: Date.now()
+        };
+
+        if (existingIdx >= 0) {
+          library[existingIdx] = entry;
+        } else {
+          library.unshift(entry);
+        }
+        await writeLibrary(bucket, library);
+        return json(entry, 201);
+      }
+
       // Jobs endpoint (empty in cloud mode)
       if (pathname === '/api/jobs' && method === 'GET') {
         return json([]);
@@ -162,6 +251,8 @@ export default {
           parts = [],
           singlePart = false,
           title = 'Desenho sem título',
+          category = '',
+          youtubeId = '',
           mimeType = 'video/mp4',
           size = 0,
           duration = 0,
@@ -180,10 +271,14 @@ export default {
         }
 
         const thumbUrl = await saveThumbnailFromDataUrl(bucket, id, thumbnailDataUrl);
+        const cleanTitle = String(title || 'Desenho sem título').trim();
 
         const newVideo = {
           id,
-          title: String(title || 'Desenho sem título').trim(),
+          title: cleanTitle,
+          category: inferCategory(cleanTitle, category),
+          youtubeId: String(youtubeId || '').trim(),
+          sourceType: 'r2',
           channel: 'Na nuvem do site',
           filename: key,
           mimeType,
@@ -232,7 +327,7 @@ export default {
         const id = decodeURIComponent(streamMatch[1]);
         const library = await readLibrary(bucket);
         const item = library.find((v) => v.id === id);
-        if (!item) return new Response('Vídeo não encontrado', { status: 404 });
+        if (!item || !item.filename) return new Response('Vídeo não encontrado', { status: 404 });
 
         const head = await bucket.head(item.filename);
         if (!head) return new Response('Arquivo não encontrado na nuvem', { status: 404 });
@@ -309,7 +404,7 @@ export default {
         const id = decodeURIComponent(dlMatch[1]);
         const library = await readLibrary(bucket);
         const item = library.find((v) => v.id === id);
-        if (!item) return new Response('Vídeo não encontrado', { status: 404 });
+        if (!item || !item.filename) return new Response('Vídeo não encontrado', { status: 404 });
 
         const obj = await bucket.get(item.filename);
         if (!obj) return new Response('Arquivo não encontrado', { status: 404 });
@@ -325,7 +420,7 @@ export default {
         });
       }
 
-      // Rename or Delete video
+      // Rename, recategorize, or Delete video
       const videoMatch = pathname.match(/^\/api\/videos\/([^/]+)$/);
       if (videoMatch && method === 'PATCH') {
         const id = decodeURIComponent(videoMatch[1]);
@@ -335,6 +430,9 @@ export default {
         if (!item) return json({ error: 'Desenho não encontrado' }, 404);
         if (typeof body.title === 'string' && body.title.trim()) {
           item.title = body.title.trim();
+        }
+        if (typeof body.category === 'string' && VALID_CATEGORIES.has(body.category.toLowerCase())) {
+          item.category = body.category.toLowerCase();
         }
         await writeLibrary(bucket, library);
         return json(item);
@@ -347,7 +445,9 @@ export default {
         if (idx === -1) return json({ error: 'Desenho não encontrado' }, 404);
         const [removed] = library.splice(idx, 1);
         await writeLibrary(bucket, library);
-        await bucket.delete(removed.filename).catch(() => {});
+        if (removed.filename) {
+          await bucket.delete(removed.filename).catch(() => {});
+        }
         await bucket.delete(`thumbs/${id}.jpg`).catch(() => {});
         return json({ ok: true });
       }
