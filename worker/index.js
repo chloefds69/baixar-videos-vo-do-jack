@@ -19,7 +19,7 @@ function sanitizeFileName(name) {
     .slice(0, 80) || 'desenho';
 }
 
-const VALID_CATEGORIES = new Set(['luna', 'bita', 'peppa', 'outros']);
+const VALID_CATEGORIES = new Set(['luna', 'bita', 'peppa', 'bluey', 'masha', 'outros']);
 
 function inferCategory(title, explicit) {
   if (explicit && VALID_CATEGORIES.has(String(explicit).toLowerCase())) {
@@ -29,6 +29,8 @@ function inferCategory(title, explicit) {
   if (t.includes('luna')) return 'luna';
   if (t.includes('bita')) return 'bita';
   if (t.includes('peppa')) return 'peppa';
+  if (t.includes('bluey')) return 'bluey';
+  if (t.includes('masha')) return 'masha';
   return 'outros';
 }
 

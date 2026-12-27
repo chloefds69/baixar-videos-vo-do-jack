@@ -2,9 +2,11 @@
   const CATEGORIES = {
     all: { id: 'all', name: 'Todos os Desenhos', icon: '🌟', theme: 'theme-all', badgeClass: '' },
     long5h: { id: 'long5h', name: 'Vídeos de 5h+', icon: '⏰', theme: 'theme-long5h', badgeClass: '' },
+    peppa: { id: 'peppa', name: 'Peppa Pig', icon: '🐷', theme: 'theme-peppa', badgeClass: 'cat-peppa' },
+    bluey: { id: 'bluey', name: 'Bluey', icon: '💙', theme: 'theme-bluey', badgeClass: 'cat-bita' },
+    masha: { id: 'masha', name: 'Masha e o Urso', icon: '🐻', theme: 'theme-masha', badgeClass: 'cat-luna' },
     luna: { id: 'luna', name: 'O Show da Luna!', icon: '🚀', theme: 'theme-luna', badgeClass: 'cat-luna' },
     bita: { id: 'bita', name: 'Mundo Bita', icon: '🎩', theme: 'theme-bita', badgeClass: 'cat-bita' },
-    peppa: { id: 'peppa', name: 'Peppa Pig', icon: '🐷', theme: 'theme-peppa', badgeClass: 'cat-peppa' },
     offline: { id: 'offline', name: 'Baixados (Offline)', icon: '📱', theme: 'theme-offline', badgeClass: '' },
     outros: { id: 'outros', name: 'Outros Desenhos', icon: '🎈', theme: 'theme-outros', badgeClass: '' }
   };
@@ -142,13 +144,15 @@
   }
 
   function inferCategory(title, explicit) {
-    if (explicit && ['luna', 'bita', 'peppa', 'outros'].includes(String(explicit).toLowerCase())) {
+    if (explicit && ['luna', 'bita', 'peppa', 'bluey', 'masha', 'outros'].includes(String(explicit).toLowerCase())) {
       return String(explicit).toLowerCase();
     }
     const t = String(title || '').toLowerCase();
     if (t.includes('luna')) return 'luna';
     if (t.includes('bita')) return 'bita';
     if (t.includes('peppa')) return 'peppa';
+    if (t.includes('bluey')) return 'bluey';
+    if (t.includes('masha')) return 'masha';
     return 'outros';
   }
 
@@ -493,38 +497,44 @@
     const counts = {
       all: all.length,
       long5h: all.filter((v) => (Number(v.duration) || 0) >= 18000).length,
+      peppa: all.filter((v) => v.category === 'peppa').length,
+      bluey: all.filter((v) => v.category === 'bluey').length,
+      masha: all.filter((v) => v.category === 'masha').length,
       luna: all.filter((v) => v.category === 'luna').length,
       bita: all.filter((v) => v.category === 'bita').length,
-      peppa: all.filter((v) => v.category === 'peppa').length,
       offline: all.filter((v) => v.offlineComplete).length,
       outros: all.filter((v) => v.category === 'outros').length
     };
 
-    const order = ['long5h', 'all', 'luna', 'bita'];
-    if (counts.peppa > 0) order.push('peppa');
-    order.push('offline');
+    const order = ['all', 'long5h', 'peppa', 'bluey', 'masha', 'luna'];
+    if (counts.bita > 0) order.push('bita');
     if (counts.outros > 0) order.push('outros');
+    order.push('offline');
 
     categoryGrid.innerHTML = order.map((catId) => {
       const cat = CATEGORIES[catId];
       const count = counts[catId] || 0;
       const isActive = state.selectedCategory === catId;
 
-      let subText = `${count} ${count === 1 ? 'vídeo' : 'vídeos'}`;
-      if (catId === 'long5h') {
+      let subText = `${count} ${count === 1 ? 'vídeo' : 'vídeos'} • 4h+`;
+      if (catId === 'all') {
+        subText = `${count} vídeos • todos de 4h a 12h`;
+      } else if (catId === 'long5h') {
         subText = `${count} maratonas • 5h até 11h 55m`;
       } else if (catId === 'offline') {
         subText = count > 0
           ? `${count} ${count === 1 ? 'salvo' : 'salvos'} sem internet`
           : 'Nenhum baixado ainda';
-      } else if (catId === 'luna' && count > 0) {
-        subText = `${count} vídeos • até 10h 55m`;
-      } else if (catId === 'bita' && count > 0) {
-        subText = `${count} vídeos • até 3h 03m`;
-      } else if (catId === 'peppa' && count > 0) {
-        subText = `${count} ${count === 1 ? 'vídeo' : 'vídeos'} • até 11h 55m`;
-      } else if (catId === 'outros' && count > 0) {
-        subText = `${count} maratonas • Bluey, Masha, Caillou...`;
+      } else if (catId === 'peppa') {
+        subText = `${count} vídeos • 4h até 11h 55m`;
+      } else if (catId === 'bluey') {
+        subText = `${count} vídeos • 6h até 11h 54m`;
+      } else if (catId === 'masha') {
+        subText = `${count} vídeos • 5h até 11h 55m`;
+      } else if (catId === 'luna') {
+        subText = `${count} vídeos • 5h até 10h 55m`;
+      } else if (catId === 'outros') {
+        subText = `${count} vídeos • Caillou, Pocoyo, Bebefinn...`;
       }
 
       return `
@@ -1496,11 +1506,11 @@
       renderAll();
       showToast('Desinstalado deste aparelho. Espaço liberado!');
     } else if (action === 'category') {
-      const choice = prompt('Escolha a categoria (digite: luna, bita, peppa ou outros):', video.category || 'outros');
+      const choice = prompt('Escolha a categoria (digite: peppa, bluey, masha, luna, bita ou outros):', video.category || 'outros');
       if (!choice) return;
       const clean = choice.trim().toLowerCase();
-      if (!['luna', 'bita', 'peppa', 'outros'].includes(clean)) {
-        showToast('Digite: luna, bita, peppa ou outros.');
+      if (!['luna', 'bita', 'peppa', 'bluey', 'masha', 'outros'].includes(clean)) {
+        showToast('Digite: peppa, bluey, masha, luna, bita ou outros.');
         return;
       }
       await fetch(`/api/videos/${encodeURIComponent(id)}`, {
