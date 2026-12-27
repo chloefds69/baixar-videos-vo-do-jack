@@ -1,4 +1,4 @@
-const APP_CACHE = 'cantinho-shell-v6';
+const APP_CACHE = 'cantinho-shell-v7';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

@@ -1,6 +1,7 @@
 (() => {
   const CATEGORIES = {
     all: { id: 'all', name: 'Todos os Desenhos', icon: '🌟', theme: 'theme-all', badgeClass: '' },
+    long5h: { id: 'long5h', name: 'Vídeos de 5h+', icon: '⏰', theme: 'theme-long5h', badgeClass: '' },
     luna: { id: 'luna', name: 'O Show da Luna!', icon: '🚀', theme: 'theme-luna', badgeClass: 'cat-luna' },
     bita: { id: 'bita', name: 'Mundo Bita', icon: '🎩', theme: 'theme-bita', badgeClass: 'cat-bita' },
     peppa: { id: 'peppa', name: 'Peppa Pig', icon: '🐷', theme: 'theme-peppa', badgeClass: 'cat-peppa' },
@@ -481,6 +482,7 @@
   function getFilteredVideos() {
     const all = getAllMergedVideos();
     if (state.selectedCategory === 'all') return all;
+    if (state.selectedCategory === 'long5h') return all.filter((v) => (Number(v.duration) || 0) >= 18000);
     if (state.selectedCategory === 'offline') return all.filter((v) => v.offlineComplete);
     return all.filter((v) => v.category === state.selectedCategory);
   }
@@ -490,6 +492,7 @@
     const all = getAllMergedVideos();
     const counts = {
       all: all.length,
+      long5h: all.filter((v) => (Number(v.duration) || 0) >= 18000).length,
       luna: all.filter((v) => v.category === 'luna').length,
       bita: all.filter((v) => v.category === 'bita').length,
       peppa: all.filter((v) => v.category === 'peppa').length,
@@ -497,7 +500,7 @@
       outros: all.filter((v) => v.category === 'outros').length
     };
 
-    const order = ['all', 'luna', 'bita'];
+    const order = ['long5h', 'all', 'luna', 'bita'];
     if (counts.peppa > 0) order.push('peppa');
     order.push('offline');
     if (counts.outros > 0) order.push('outros');
@@ -508,7 +511,9 @@
       const isActive = state.selectedCategory === catId;
 
       let subText = `${count} ${count === 1 ? 'vídeo' : 'vídeos'}`;
-      if (catId === 'offline') {
+      if (catId === 'long5h') {
+        subText = `${count} maratonas • 5h até 11h 55m`;
+      } else if (catId === 'offline') {
         subText = count > 0
           ? `${count} ${count === 1 ? 'salvo' : 'salvos'} sem internet`
           : 'Nenhum baixado ainda';
@@ -517,7 +522,9 @@
       } else if (catId === 'bita' && count > 0) {
         subText = `${count} vídeos • até 3h 03m`;
       } else if (catId === 'peppa' && count > 0) {
-        subText = `${count} ${count === 1 ? 'vídeo' : 'vídeos'} • pronto offline`;
+        subText = `${count} ${count === 1 ? 'vídeo' : 'vídeos'} • até 11h 55m`;
+      } else if (catId === 'outros' && count > 0) {
+        subText = `${count} maratonas • Bluey, Masha, Caillou...`;
       }
 
       return `

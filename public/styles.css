@@ -400,6 +400,15 @@ a {
   box-shadow: 0 8px 22px color-mix(in srgb, var(--sage) 28%, transparent);
 }
 
+.cat-card.theme-long5h .cat-icon-bubble {
+  background: var(--butter);
+}
+.cat-card.theme-long5h.active {
+  background: var(--butter-soft);
+  border-color: var(--peach);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--peach) 30%, transparent);
+}
+
 .cat-card.theme-all .cat-icon-bubble,
 .cat-card.theme-outros .cat-icon-bubble {
   background: var(--butter-soft);
